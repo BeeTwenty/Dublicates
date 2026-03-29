@@ -1,4 +1,4 @@
-import type { CredentialEntry, ImportFormat } from "../schema";
+import type { CredentialEntry, EntryType, ImportFormat } from "../schema";
 import { extractDomainInfo } from "../domain";
 
 export interface ParseResult {
@@ -21,7 +21,7 @@ export function generateId(): string {
 }
 
 export function buildEntry(
-  fields: Partial<CredentialEntry> & { url?: string },
+  fields: Partial<CredentialEntry> & { url?: string; entryType?: EntryType },
   source: string,
   raw?: Record<string, unknown>
 ): CredentialEntry {
@@ -31,6 +31,7 @@ export function buildEntry(
   return {
     id: generateId(),
     source,
+    entryType: fields.entryType || "login",
     folder: fields.folder || undefined,
     name: fields.name || "",
     username: fields.username || "",

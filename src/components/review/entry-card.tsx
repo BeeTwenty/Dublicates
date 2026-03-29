@@ -1,15 +1,32 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import type { CredentialEntry, ReviewAction } from "@/lib/schema";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useVaultStore } from "@/lib/store";
-import { Check, Trash2, EyeOff, Globe, User, KeyRound } from "lucide-react";
+import { Check, Trash2, EyeOff, Globe, User, KeyRound, Eye, EyeOff as EyeClosed } from "lucide-react";
 
-function MaskedPassword({ length }: { length: number }) {
-  return <span className="font-mono text-xs tracking-wider">{"•".repeat(Math.min(length, 16))}</span>;
+function PasswordField({ password }: { password: string }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <span className="inline-flex items-center gap-1">
+      {visible ? (
+        <span className="font-mono text-xs break-all">{password}</span>
+      ) : (
+        <span className="font-mono text-xs tracking-wider">{"•".repeat(Math.min(password.length, 16))}</span>
+      )}
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setVisible(!visible); }}
+        className="ml-0.5 rounded p-0.5 text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))] transition-colors cursor-pointer"
+        title={visible ? "Hide password" : "Show password"}
+      >
+        {visible ? <EyeClosed className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+      </button>
+    </span>
+  );
 }
 
 export function EntryCard({
@@ -41,6 +58,11 @@ export function EntryCard({
             {/* Title row */}
             <div className="flex items-center gap-2">
               <h4 className="truncate font-medium">{entry.name || "(untitled)"}</h4>
+              {entry.entryType !== "login" && (
+                <Badge variant="secondary" className="shrink-0 text-[10px] uppercase">
+                  {entry.entryType}
+                </Badge>
+              )}
               {entry.folder && (
                 <Badge variant="secondary" className="shrink-0 text-[10px]">
                   {entry.folder}
@@ -76,7 +98,7 @@ export function EntryCard({
               {entry.password && (
                 <span className={`flex items-center gap-1.5 ${highlight === "password" ? "text-orange-400 font-medium" : "text-[hsl(var(--muted-foreground))]"}`}>
                   <KeyRound className="h-3.5 w-3.5 shrink-0" />
-                  <MaskedPassword length={entry.password.length} />
+                  <PasswordField password={entry.password} />
                 </span>
               )}
             </div>

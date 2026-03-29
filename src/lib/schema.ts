@@ -1,8 +1,12 @@
 import { z } from "zod";
 
+export const EntryTypeEnum = z.enum(["login", "card", "note", "identity", "other"]);
+export type EntryType = z.infer<typeof EntryTypeEnum>;
+
 export const CredentialEntrySchema = z.object({
   id: z.string(),
   source: z.string(),
+  entryType: EntryTypeEnum,
   folder: z.string().optional(),
   name: z.string(),
   username: z.string(),

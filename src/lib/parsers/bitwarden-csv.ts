@@ -1,5 +1,16 @@
 import type { Parser, ParseResult } from "./base";
 import { csvToObjects, buildEntry } from "./base";
+import type { EntryType } from "../schema";
+
+function bitwardenTypeToEntryType(type: string | undefined): EntryType {
+  switch (type) {
+    case "login": return "login";
+    case "note": return "note";
+    case "card": return "card";
+    case "identity": return "identity";
+    default: return "login"; // default if no type column
+  }
+}
 
 export const bitwardenCsvParser: Parser = {
   format: "bitwarden-csv",
@@ -24,11 +35,11 @@ export const bitwardenCsvParser: Parser = {
     const entries = rows
       .map((row, i) => {
         try {
-          // Bitwarden CSV may have type field - we only want logins
-          if (row.type && row.type !== "login") return null;
+          const entryType = bitwardenTypeToEntryType(row.type);
 
           return buildEntry(
             {
+              entryType,
               folder: row.folder || undefined,
               name: row.name || "",
               username: row.login_username || "",

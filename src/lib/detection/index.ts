@@ -62,8 +62,12 @@ export function findExactDuplicates(entries: CredentialEntry[]): DuplicateGroup[
   const groups = new Map<string, CredentialEntry[]>();
 
   for (const entry of entries) {
-    // Key: normalized domain + username + password fingerprint
-    const key1 = `${entry.normalizedDomain}|${entry.username.toLowerCase()}|${quickFingerprint(entry.password)}`;
+    // Key: hostname (not normalizedDomain) + username + password fingerprint
+    // This ensures different subdomains (ai.example.com vs tooljet.example.com) are NOT grouped together
+    const host = entry.hostname || entry.normalizedDomain;
+    // Skip entries with no domain — they can't be meaningfully grouped as site duplicates
+    if (!host) continue;
+    const key1 = `${host}|${entry.username.toLowerCase()}|${quickFingerprint(entry.password)}`;
     if (!groups.has(key1)) groups.set(key1, []);
     groups.get(key1)!.push(entry);
   }
@@ -77,7 +81,7 @@ export function findExactDuplicates(entries: CredentialEntry[]): DuplicateGroup[
       id: `exact_${++groupId}`,
       type: "exact",
       confidence: "very-high",
-      reason: "Same domain, username, and password",
+      reason: "Same site, username, and password",
       entries: group,
     });
   }
@@ -120,6 +124,9 @@ export function findNearDuplicates(entries: CredentialEntry[]): DuplicateGroup[]
       const pairKey = [a.id, b.id].sort().join("|");
       if (processed.has(pairKey)) continue;
 
+      const aHost = a.hostname || a.normalizedDomain;
+      const bHost = b.hostname || b.normalizedDomain;
+      const sameHost = aHost === bHost && aHost !== "";
       const sameDomain = a.normalizedDomain === b.normalizedDomain && a.normalizedDomain !== "";
       const sameUsername = a.username.toLowerCase() === b.username.toLowerCase() && a.username !== "";
       const samePassword = a.password === b.password && a.password !== "";
@@ -128,18 +135,22 @@ export function findNearDuplicates(entries: CredentialEntry[]): DuplicateGroup[]
       let confidence: "high" | "medium" | "low" | null = null;
       let reason = "";
 
-      if (sameDomain && sameUsername && !samePassword) {
+      if (sameHost && sameUsername && !samePassword) {
         confidence = "high";
-        reason = "Same domain and username, different password (possible update)";
-      } else if (sameDomain && similarTitle && !sameUsername) {
+        reason = "Same site and username, different password (possible update)";
+      } else if (sameHost && similarTitle && !sameUsername) {
         confidence = "medium";
-        reason = "Same domain, similar title, different username";
+        reason = "Same site, similar title, different username";
+      } else if (sameDomain && !sameHost && sameUsername && samePassword) {
+        // Different subdomains of same domain with same credentials — likely a near duplicate
+        confidence = "medium";
+        reason = "Same domain (different subdomain), same credentials";
       } else if (sameUsername && samePassword && !sameDomain && a.normalizedDomain && b.normalizedDomain) {
         confidence = "medium";
         reason = "Same credentials, different domain";
-      } else if (sameDomain && similarTitle && samePassword && !sameUsername) {
+      } else if (sameHost && similarTitle && samePassword && !sameUsername) {
         confidence = "high";
-        reason = "Same domain and password, similar title";
+        reason = "Same site and password, similar title";
       }
 
       if (confidence) {
@@ -197,21 +208,23 @@ export async function findReusedPasswords(entries: CredentialEntry[]): Promise<R
   return groups.sort((a, b) => b.count - a.count);
 }
 
-export function groupByWebsite(entries: CredentialEntry[]): WebsiteGroup[] {
+export function groupByWebsite(entries: CredentialEntry[], byHostname = false): WebsiteGroup[] {
   const groups = new Map<string, CredentialEntry[]>();
 
   for (const entry of entries) {
-    const key = entry.normalizedDomain || "(no domain)";
+    const key = byHostname
+      ? (entry.hostname || "(no domain)")
+      : (entry.normalizedDomain || "(no domain)");
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(entry);
   }
 
   return Array.from(groups.entries())
-    .map(([domain, entries]) => ({
+    .map(([domain, groupEntries]) => ({
       domain,
-      normalizedDomain: domain,
-      entries,
-      hasDuplicates: entries.length > 1,
+      normalizedDomain: byHostname ? (groupEntries[0]?.normalizedDomain || domain) : domain,
+      entries: groupEntries,
+      hasDuplicates: groupEntries.length > 1,
     }))
     .sort((a, b) => b.entries.length - a.entries.length);
 }
@@ -263,13 +276,16 @@ export function findIncompleteEntries(entries: CredentialEntry[]): IncompleteEnt
 }
 
 export async function analyzeEntries(entries: CredentialEntry[]): Promise<AnalysisResult> {
-  const exactDuplicates = findExactDuplicates(entries);
-  const nearDuplicates = findNearDuplicates(entries);
-  const reusedPasswords = await findReusedPasswords(entries);
-  const websiteGroups = groupByWebsite(entries);
-  const incompleteEntries = findIncompleteEntries(entries);
+  // Only analyze login entries for duplicates/reused passwords
+  const loginEntries = entries.filter((e) => e.entryType === "login");
 
-  const uniqueDomains = new Set(entries.map((e) => e.normalizedDomain).filter(Boolean));
+  const exactDuplicates = findExactDuplicates(loginEntries);
+  const nearDuplicates = findNearDuplicates(loginEntries);
+  const reusedPasswords = await findReusedPasswords(loginEntries);
+  const websiteGroups = groupByWebsite(loginEntries);
+  const incompleteEntries = findIncompleteEntries(loginEntries);
+
+  const uniqueDomains = new Set(loginEntries.map((e) => e.normalizedDomain).filter(Boolean));
 
   return {
     totalEntries: entries.length,

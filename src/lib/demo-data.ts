@@ -13,6 +13,7 @@ function entry(
   return {
     id: id(),
     source: "bitwarden-csv",
+    entryType: overrides.entryType || "login",
     name: overrides.name || info.domain,
     username: overrides.username || "",
     password: overrides.password || "",

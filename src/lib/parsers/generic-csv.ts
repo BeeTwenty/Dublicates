@@ -79,12 +79,14 @@ export const genericCsvParser: Parser = {
     const entries = rows
       .map((row, i) => {
         try {
+          const url = (mapping.url ? row[mapping.url] : "") || "";
           return buildEntry(
             {
+              entryType: url.trim() ? "login" : "other",
               name: (mapping.name ? row[mapping.name] : "") || "",
               username: (mapping.username ? row[mapping.username] : "") || "",
               password: (mapping.password ? row[mapping.password] : "") || "",
-              url: (mapping.url ? row[mapping.url] : "") || "",
+              url,
               notes: mapping.notes ? row[mapping.notes] : undefined,
               folder: mapping.folder ? row[mapping.folder] : undefined,
             },

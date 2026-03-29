@@ -25,8 +25,11 @@ export const chromeCsvParser: Parser = {
     const entries = rows
       .map((row, i) => {
         try {
+          // Entries without a URL are not website logins — likely PINs, notes, credit cards, etc.
+          const hasUrl = !!(row.url && row.url.trim());
           return buildEntry(
             {
+              entryType: hasUrl ? "login" : "other",
               name: row.name || "",
               username: row.username || "",
               password: row.password || "",

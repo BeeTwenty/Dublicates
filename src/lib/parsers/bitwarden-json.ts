@@ -1,6 +1,7 @@
 import type { ParseResult } from "./base";
 import { buildEntry, generateId } from "./base";
 import type { Parser } from "./base";
+import type { EntryType } from "../schema";
 
 interface BitwardenJsonLogin {
   uris?: Array<{ uri: string }>;
@@ -55,13 +56,23 @@ export const bitwardenJsonParser: Parser = {
     }
 
     const entries = (data.items || [])
-      .filter((item) => item.type === 1 || item.login) // type 1 = login
       .map((item, i) => {
         try {
+          // Bitwarden types: 1=login, 2=note, 3=card, 4=identity
+          let entryType: EntryType;
+          switch (item.type) {
+            case 1: entryType = "login"; break;
+            case 2: entryType = "note"; break;
+            case 3: entryType = "card"; break;
+            case 4: entryType = "identity"; break;
+            default: entryType = item.login ? "login" : "other"; break;
+          }
+
           const uri = item.login?.uris?.[0]?.uri || "";
           return buildEntry(
             {
               id: generateId(),
+              entryType,
               folder: item.folderId ? folderMap.get(item.folderId) : undefined,
               name: item.name || "",
               username: item.login?.username || "",

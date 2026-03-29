@@ -23,12 +23,14 @@ export const onePasswordCsvParser: Parser = {
     const entries = rows
       .map((row, i) => {
         try {
+          const url = row.website || row.url || "";
           return buildEntry(
             {
+              entryType: url.trim() ? "login" : "other",
               name: row.title || "",
               username: row.username || row.login || "",
               password: row.password || "",
-              url: row.website || row.url || "",
+              url,
               notes: row.notes || row.notesplain || undefined,
               tags: row.tags ? row.tags.split(",").map((t: string) => t.trim()) : undefined,
             },
